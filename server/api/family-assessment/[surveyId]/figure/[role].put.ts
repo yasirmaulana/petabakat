@@ -40,23 +40,31 @@ export default defineEventHandler(async (event) => {
     return { ok: true, skipped: true }
   }
 
-  const answers: { questionId: number; value: number }[] = body.answers ?? []
-  if (!answers.length) throw createError({ statusCode: 400, message: 'Tidak ada jawaban dikirim.' })
-
-  // Validasi nilai Likert
-  for (const a of answers) {
-    if (a.value < 1 || a.value > 5) throw createError({ statusCode: 400, message: 'Nilai harus antara 1–5.' })
+  const rawAnswers: unknown = body.answers ?? []
+  if (!Array.isArray(rawAnswers) || !rawAnswers.length) {
+    throw createError({ statusCode: 400, message: 'Tidak ada jawaban dikirim.' })
   }
 
+  // Validasi jawaban; jawaban terakhir menang bila questionId dikirim dua kali
+  const byQuestion = new Map<number, number>()
+  for (const a of rawAnswers as { questionId?: unknown; value?: unknown }[]) {
+    const questionId = Number(a?.questionId)
+    const value = Number(a?.value)
+    if (!Number.isInteger(questionId) || questionId <= 0) {
+      throw createError({ statusCode: 400, message: 'Pertanyaan tidak valid.' })
+    }
+    if (!Number.isInteger(value) || value < 1 || value > 5) {
+      throw createError({ statusCode: 400, message: 'Nilai harus antara 1–5.' })
+    }
+    byQuestion.set(questionId, value)
+  }
+  const answers = [...byQuestion].map(([questionId, value]) => ({ figureId: figure.id, questionId, value }))
+
+  // Ganti jawaban untuk pertanyaan yang dikirim (idempoten, jawaban lain tetap) dalam 3 query.
+  // Sebelumnya 1 upsert per jawaban (~30 query) sehingga melewati batas 5 detik transaksi di production.
   await prisma.$transaction([
-    // Upsert jawaban (idempoten — bisa dipanggil berkali-kali untuk auto-save)
-    ...answers.map((a) =>
-      prisma.familyAnswer.upsert({
-        where: { figureId_questionId: { figureId: figure.id, questionId: a.questionId } },
-        create: { figureId: figure.id, questionId: a.questionId, value: a.value },
-        update: { value: a.value },
-      }),
-    ),
+    prisma.familyAnswer.deleteMany({ where: { figureId: figure.id, questionId: { in: [...byQuestion.keys()] } } }),
+    prisma.familyAnswer.createMany({ data: answers }),
     prisma.familyFigure.update({
       where: { id: figure.id },
       data: { isKnown: true, completedAt: new Date() },
