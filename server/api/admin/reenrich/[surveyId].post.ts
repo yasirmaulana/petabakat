@@ -20,7 +20,7 @@ export default defineEventHandler(async (event) => {
           familyAssessment: {
             include: {
               result: true,
-              figures: { select: { role: true, isKnown: true } },
+              figures: { select: { role: true, isKnown: true, status: true } },
             },
           },
         },
@@ -65,6 +65,9 @@ export default defineEventHandler(async (event) => {
         figuresIncluded: fr.figuresIncluded,
         recommendation: fr.recommendation,
         skippedFigures: skipped,
+        deceasedFigures: (existing.survey.familyAssessment?.figures ?? [])
+          .filter((f) => f.status === 'deceased')
+          .map((f) => f.role),
       }
     : undefined
 

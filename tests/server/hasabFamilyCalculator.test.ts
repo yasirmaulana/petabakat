@@ -50,6 +50,31 @@ describe('calculateFamilyScores', () => {
     expect(r.top3Hasab).toEqual(['tarbiyah', 'amali', 'karam'])
   })
 
+  it('jawaban "tidak tahu" (null) tidak menurunkan skor — dihitung dari soal yang dijawab saja', () => {
+    // 3 soal dijawab 5, 3 soal "tidak tahu" → tetap 100, bukan 50
+    const answers = [...dim('D1', 5).slice(0, 3), ...dim('D1', 5).slice(3).map((a) => ({ ...a, value: null }))]
+    const r = calculateFamilyScores([{ role: 'ayah', isKnown: true, answers }])
+    expect(r.scores.ilmi).toBe(100)
+  })
+
+  it('dimensi yang semua jawabannya "tidak tahu" tidak dihitung (tetap 0, tidak NaN)', () => {
+    const answers = dim('D5', 3).map((a) => ({ ...a, value: null }))
+    const r = calculateFamilyScores([{ role: 'kakek_ayah', isKnown: true, answers }])
+    expect(r.scores.tarbiyah).toBe(0)
+    expect(r.figuresIncluded).toBe(1)
+  })
+
+  it('"tidak tahu" pada satu figur tidak menggeser bobot figur lain', () => {
+    // ayah (1.2) jawab 5 semua; kakek (1.0) jawab 1 di 3 soal + 3 "tidak tahu"
+    // (30*1.2 + 3*1.0) / (30*1.2 + 15*1.0) * 100 = 76.5
+    const kakek = [...dim('D2', 1).slice(0, 3), ...dim('D2', 1).slice(3).map((a) => ({ ...a, value: null }))]
+    const r = calculateFamilyScores([
+      { role: 'ayah', isKnown: true, answers: dim('D2', 5) },
+      { role: 'kakek_ayah', isKnown: true, answers: kakek },
+    ])
+    expect(r.scores.qiyadah).toBe(76.5)
+  })
+
   it('tanpa figur sama sekali → semua nol', () => {
     const r = calculateFamilyScores([])
     expect(r.figuresIncluded).toBe(0)

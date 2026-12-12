@@ -18,6 +18,8 @@ export interface AiAnalysisInput {
     recommendation: string
     /** Figur yang di-skip karena tidak dikenal atau sudah meninggal */
     skippedFigures?: string[]
+    /** Figur yang sudah wafat — jawabannya tetap dihitung (diisi berdasarkan ingatan/cerita keluarga) */
+    deceasedFigures?: string[]
   }
 }
 
@@ -268,6 +270,7 @@ Jawaban nasab (1=ya, 0=tidak): ${Object.entries(input.nasabAnswers).map(([qid, v
       ibu:  'Ibu',
     }
     const skippedLabels = (fg.skippedFigures ?? []).map((r) => FIGURE_LABELS[r] ?? r)
+    const deceasedLabels = (fg.deceasedFigures ?? []).map((r) => FIGURE_LABELS[r] ?? r)
 
     prompt += `
 
@@ -277,7 +280,11 @@ DATA EKOSISTEM KELUARGA (Hasab Keluarga — ${fg.figuresIncluded} figur diisi):
 - Top-3 Hasab Keluarga (dimensi terkuat): ${top3}
 - Analisis sistem: ${fg.recommendation}${
   skippedLabels.length > 0
-    ? `\n- Figur yang di-skip (tidak dikenal / sudah meninggal): ${skippedLabels.join(', ')}`
+    ? `\n- Figur yang di-skip (tidak dikenal, tidak ada data): ${skippedLabels.join(', ')}`
+    : ''
+}${
+  deceasedLabels.length > 0
+    ? `\n- Figur yang sudah wafat (hasab-nya tetap dinilai dari ingatan/cerita keluarga): ${deceasedLabels.join(', ')}`
     : ''
 }
 
@@ -288,10 +295,14 @@ ${isOptimal
   : `- Ada KESENJANGAN antara potensi anak dan ekosistem keluarga. Berikan strategi bridging yang konkret: bagaimana orang tua bisa secara sengaja mengisi celah tersebut, sambil tetap menghargai tradisi keluarga.`
 }${
   skippedLabels.length > 0
-    ? `\n- Figur yang di-skip JANGAN dijadikan target langsung di bridgingActions. Untuk figur yang sudah meninggal: gunakan target "keluarga" dengan action berupa "ceritakan kisah/warisan [nama figur] kepada anak" — fokus pada transmisi nilai, bukan interaksi langsung.`
+    ? `\n- Figur yang di-skip JANGAN dijadikan target di bridgingActions maupun microdosingPlan.`
+    : ''
+}${
+  deceasedLabels.length > 0
+    ? `\n- Figur yang sudah wafat JANGAN dijadikan target interaksi langsung. Manfaatkan warisannya: gunakan target "keluarga" dengan action berupa "ceritakan kisah/warisan [figur] kepada anak" — fokus pada transmisi nilai. Sebut dengan hormat (mis. "almarhum kakek").`
     : ''
 }
-- Dalam microdosingPlan, setidaknya 1 aktivitas harus melibatkan figur yang AKTIF (tidak di-skip) secara eksplisit. Jangan cantumkan figureInvolved untuk figur yang di-skip.
+- Dalam microdosingPlan, setidaknya 1 aktivitas harus melibatkan figur yang MASIH HIDUP secara eksplisit. Jangan cantumkan figureInvolved untuk figur yang di-skip atau sudah wafat.
 - Tetap pertahankan semua field JSON lainnya (persona, skor, les, dll.).`
   }
 

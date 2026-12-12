@@ -304,7 +304,8 @@ model FamilyFigure {
   id           Int              @id @default(autoincrement())
   assessmentId Int              @map("assessment_id")
   role         String           @db.VarChar(20) // kakek_ayah | nenek_ayah | kakek_ibu | nenek_ibu | ayah | ibu
-  isKnown      Boolean          @default(true) @map("is_known") // false = figur tidak dikenal / sudah meninggal
+  isKnown      Boolean          @default(true) @map("is_known") // false = status 'unknown' (dipertahankan untuk kompatibilitas)
+  status       String           @default("alive") @db.VarChar(20) // alive | deceased | unknown
   completedAt  DateTime?        @map("completed_at")
   assessment   FamilyAssessment @relation(fields: [assessmentId], references: [id])
   answers      FamilyAnswer[]
@@ -313,12 +314,12 @@ model FamilyFigure {
   @@map("family_figures")
 }
 
-/// Satu jawaban Likert (1–5) untuk satu soal dari satu figur
+/// Satu jawaban Likert (1–5) untuk satu soal dari satu figur; null = "tidak tahu" (tidak dihitung)
 model FamilyAnswer {
   id         Int            @id @default(autoincrement())
   figureId   Int            @map("figure_id")
   questionId Int            @map("question_id")
-  value      Int            @db.SmallInt // 1–5
+  value      Int?           @db.SmallInt // 1–5, null = tidak tahu
   figure     FamilyFigure   @relation(fields: [figureId], references: [id])
   question   FamilyQuestion @relation(fields: [questionId], references: [id])
 

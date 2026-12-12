@@ -348,7 +348,7 @@
             <span>{{ fig.label }}</span>
           </div>
           <p class="pt-2 text-xs text-gray-400">
-            Estimasi waktu: <strong>15–20 menit</strong> · Figur yang tidak dikenal atau sudah meninggal dapat di-skip · Jawaban disimpan otomatis
+            Estimasi waktu: <strong>15–20 menit</strong> · Figur yang sudah wafat tetap bisa diisi dari ingatan/cerita keluarga; yang tidak dikenal dapat dilewati · Jawaban disimpan otomatis
           </p>
         </div>
         <button
@@ -372,16 +372,26 @@
           </div>
         </div>
 
-        <!-- Tombol skip figur -->
-        <div v-if="!figureSkipped[currentFigure.role]" class="mb-4">
-          <button type="button" @click="skipFigure(currentFigure.role)"
-            class="text-xs text-gray-400 underline underline-offset-2 hover:text-gray-600">
-            Figur ini tidak dikenal / sudah meninggal — lewati
-          </button>
-        </div>
-        <div v-else class="mb-4 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-500">
-          Figur ini di-skip.
-          <button type="button" @click="unskipFigure(currentFigure.role)" class="ml-2 text-brand-600 underline">Batalkan</button>
+        <!-- Status figur -->
+        <div class="mb-4">
+          <p class="mb-2 text-xs font-medium text-gray-500">Status figur ini:</p>
+          <div class="flex flex-wrap gap-2">
+            <button v-for="opt in FIGURE_STATUS_OPTIONS" :key="opt.value" type="button"
+              @click="setFigureStatus(currentFigure.role, opt.value)"
+              class="rounded-full border px-3 py-1.5 text-xs font-medium transition-all"
+              :class="figureStatusOf(currentFigure.role) === opt.value
+                ? 'border-brand-400 bg-brand-400 text-black'
+                : 'border-gray-200 bg-white text-gray-500 hover:border-brand-300'">
+              {{ opt.label }}
+            </button>
+          </div>
+          <p v-if="figureStatusOf(currentFigure.role) === 'deceased'" class="mt-3 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-xs leading-relaxed text-gray-600">
+            Hasab tetap melekat pada figur yang sudah wafat. Jawab berdasarkan ingatan Anda atau cerita keluarga.
+            Pilih <strong>Tidak tahu</strong> untuk hal yang tidak Anda ketahui.
+          </p>
+          <p v-else-if="figureStatusOf(currentFigure.role) === 'unknown'" class="mt-3 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-xs text-gray-500">
+            Figur ini dilewati dan tidak dihitung dalam skor keluarga.
+          </p>
         </div>
 
         <!-- Soal per dimensi -->
@@ -401,7 +411,7 @@
               <div v-for="q in questionsByDim[dim]" :key="q.id" class="card p-4">
                 <p class="mb-3 text-sm leading-relaxed text-gray-800">{{ q.text }}</p>
                 <div class="space-y-2">
-                  <div class="flex gap-2">
+                  <div class="flex flex-wrap gap-2">
                     <button
                       v-for="score in [1, 2, 3, 4, 5]" :key="score"
                       type="button"
@@ -411,6 +421,13 @@
                         ? 'border-brand-400 bg-brand-400 text-black shadow-sm scale-110'
                         : 'border-gray-200 bg-white text-gray-500 hover:border-brand-300'">
                       {{ score }}
+                    </button>
+                    <button type="button" @click="setAnswer(currentFigure.role, q.id, null)"
+                      class="flex h-9 items-center justify-center rounded-xl border px-3 text-xs font-medium transition-all"
+                      :class="getDraftAnswer(currentFigure.role, q.id) === null
+                        ? 'border-gray-500 bg-gray-500 text-white'
+                        : 'border-gray-200 bg-white text-gray-500 hover:border-gray-300'">
+                      Tidak tahu
                     </button>
                   </div>
                   <div class="flex flex-wrap justify-between gap-x-2 text-xs text-gray-400">
@@ -529,6 +546,7 @@ onMounted(async () => {
       const parsed = JSON.parse(saved)
       Object.assign(familyDraft, parsed.draft ?? {})
       Object.assign(figureSkipped, parsed.skipped ?? {})
+      Object.assign(figureDeceased, parsed.deceased ?? {})
     } catch {}
   }
   // Verifikasi cookie masih valid; kalau sudah expired → reset ke step 0
@@ -547,7 +565,13 @@ onMounted(async () => {
 })
 
 const familyDraft = reactive({})  // { [role]: { [questionId]: score } }
-const figureSkipped = reactive({})
+const figureSkipped = reactive({})   // { [role]: true } = tidak dikenal (dilewati)
+const figureDeceased = reactive({})  // { [role]: true } = sudah wafat (tetap diisi)
+const FIGURE_STATUS_OPTIONS = [
+  { value: 'alive', label: 'Masih hidup' },
+  { value: 'deceased', label: 'Sudah wafat' },
+  { value: 'unknown', label: 'Tidak dikenal — lewati' },
+]
 const familySaving = ref(false)
 const familySaveError = ref('')
 const familySubmitting = ref(false)
@@ -595,16 +619,17 @@ function saveFamilyDraftToLocal() {
   localStorage.setItem(`family-draft-${surveyPublicId.value}`, JSON.stringify({
     draft: { ...familyDraft },
     skipped: { ...figureSkipped },
+    deceased: { ...figureDeceased },
   }))
 }
 
-function skipFigure(role) {
-  figureSkipped[role] = true
-  saveFamilyDraftToLocal()
+function figureStatusOf(role) {
+  return figureSkipped[role] ? 'unknown' : figureDeceased[role] ? 'deceased' : 'alive'
 }
 
-function unskipFigure(role) {
-  figureSkipped[role] = false
+function setFigureStatus(role, status) {
+  figureSkipped[role] = status === 'unknown'
+  figureDeceased[role] = status === 'deceased'
   saveFamilyDraftToLocal()
 }
 
@@ -616,7 +641,7 @@ async function saveFigureAndNext() {
     if (figureSkipped[role]) {
       await $fetch(`/api/family-assessment/${surveyPublicId.value}/figure/${role}`, {
         method: 'PUT',
-        body: { isKnown: false, answers: [] },
+        body: { status: 'unknown', answers: [] },
       })
     } else {
       const answers = Object.entries(familyDraft[role] ?? {}).map(([qId, value]) => ({
@@ -625,7 +650,7 @@ async function saveFigureAndNext() {
       }))
       await $fetch(`/api/family-assessment/${surveyPublicId.value}/figure/${role}`, {
         method: 'PUT',
-        body: { isKnown: true, answers },
+        body: { status: figureStatusOf(role), answers },
       })
     }
     currentStep.value++

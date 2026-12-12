@@ -40,12 +40,12 @@ const QUESTIONS = [
   { dimension: 'karam', order: 6, code: 'D4_O6', text: 'Figur ini rela menanggung kerugian atau beban demi menjaga keutuhan keluarga atau kelompok.' },
 
   // ── D5: Hasab Tarbiyah ──────────────────────────────────────────────────────
-  { dimension: 'tarbiyah', order: 1, code: 'D5_O1', text: 'Figur ini terbiasa mengajak anak berdiskusi dan menghargai pendapat/sudut pandang anak.' },
-  { dimension: 'tarbiyah', order: 2, code: 'D5_O2', text: 'Figur ini memfasilitasi dan memberi kebebasan anak untuk mencoba berbagai macam hobi/minat.' },
-  { dimension: 'tarbiyah', order: 3, code: 'D5_O3', text: 'Figur ini mendidik anak lebih banyak melalui contoh perilaku nyata dibanding teguran lisan.' },
-  { dimension: 'tarbiyah', order: 4, code: 'D5_O4', text: 'Figur ini sering mengekspresikan rasa sayang, pujian, dan pelukan secara terbuka.' },
-  { dimension: 'tarbiyah', order: 5, code: 'D5_O5', text: 'Figur ini menerapkan aturan rumah yang konsisten, jelas, dan membangun ketertiban.' },
-  { dimension: 'tarbiyah', order: 6, code: 'D5_O6', text: 'Figur ini lebih menghargai usaha dan proses belajar anak daripada sekadar hasil akhir/nilai.' },
+  { dimension: 'tarbiyah', order: 1, code: 'D5_O1', text: 'Saat membesarkan anak-anaknya, figur ini terbiasa mengajak anak berdiskusi dan menghargai pendapat/sudut pandang anak.' },
+  { dimension: 'tarbiyah', order: 2, code: 'D5_O2', text: 'Saat membesarkan anak-anaknya, figur ini memfasilitasi dan memberi kebebasan anak untuk mencoba berbagai macam hobi/minat.' },
+  { dimension: 'tarbiyah', order: 3, code: 'D5_O3', text: 'Saat membesarkan anak-anaknya, figur ini mendidik lebih banyak melalui contoh perilaku nyata dibanding teguran lisan.' },
+  { dimension: 'tarbiyah', order: 4, code: 'D5_O4', text: 'Saat membesarkan anak-anaknya, figur ini sering mengekspresikan rasa sayang, pujian, dan pelukan secara terbuka.' },
+  { dimension: 'tarbiyah', order: 5, code: 'D5_O5', text: 'Saat membesarkan anak-anaknya, figur ini menerapkan aturan rumah yang konsisten, jelas, dan membangun ketertiban.' },
+  { dimension: 'tarbiyah', order: 6, code: 'D5_O6', text: 'Saat membesarkan anak-anaknya, figur ini lebih menghargai usaha dan proses belajar anak daripada sekadar hasil akhir/nilai.' },
 ]
 
 async function main() {

@@ -102,6 +102,9 @@ export default defineEventHandler(async (event) => {
   const skippedFigures = assessment.figures
     .filter((f) => f.isKnown === false)
     .map((f) => f.role)
+  const deceasedFigures = assessment.figures
+    .filter((f) => f.status === 'deceased')
+    .map((f) => f.role)
 
   // ── Phase 4: Re-enrichment AI async ─────────────────────────────────────────
   enrichSurveyResultWithFamily({
@@ -112,6 +115,7 @@ export default defineEventHandler(async (event) => {
     figuresIncluded,
     recommendation,
     skippedFigures,
+    deceasedFigures,
   }).catch((err) => console.error('[family-enrichment] failed:', err))
 
   return {
@@ -133,6 +137,7 @@ async function enrichSurveyResultWithFamily(params: {
   figuresIncluded: number
   recommendation: string
   skippedFigures: string[]
+  deceasedFigures: string[]
 }) {
   const existing = await prisma.surveyResult.findUnique({
     where: { surveyId: params.surveyId },
@@ -194,6 +199,7 @@ async function enrichSurveyResultWithFamily(params: {
         figuresIncluded: params.figuresIncluded,
         recommendation: params.recommendation,
         skippedFigures: params.skippedFigures,
+        deceasedFigures: params.deceasedFigures,
       },
     })
   } catch {

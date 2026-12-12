@@ -31,12 +31,37 @@ describe('PUT /api/family-assessment/:id/figure/:role', () => {
     const answers = Array.from({ length: 30 }, (_, i) => ({ questionId: i + 1, value: 3 }))
     await expect(put({ isKnown: true, answers })).resolves.toEqual({ ok: true, saved: 30 })
 
-    const ops = db.$transaction.mock.calls[0][0] as { op: string }[]
+    const ops = db.$transaction.mock.calls[0]![0] as { op: string }[]
     expect(ops.map((o) => o.op)).toEqual(['deleteMany', 'createMany', 'update'])
     expect(db.familyAnswer.deleteMany).toHaveBeenCalledWith({
       where: { figureId: 25, questionId: { in: answers.map((a) => a.questionId) } },
     })
-    expect(db.familyAnswer.createMany.mock.calls[0][0].data).toHaveLength(30)
+    expect(db.familyAnswer.createMany.mock.calls[0]![0].data).toHaveLength(30)
+  })
+
+  it('figur sudah wafat: jawaban tetap disimpan dan status "deceased" dicatat; "tidak tahu" disimpan sebagai null', async () => {
+    await put({ status: 'deceased', answers: [{ questionId: 1, value: 4 }, { questionId: 2, value: null }] })
+    expect(db.familyAnswer.createMany).toHaveBeenCalledWith({
+      data: [{ figureId: 25, questionId: 1, value: 4 }, { figureId: 25, questionId: 2, value: null }],
+    })
+    expect(db.familyFigure.update).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ isKnown: true, status: 'deceased' }),
+    }))
+  })
+
+  it.each([
+    ['status unknown', { status: 'unknown', answers: [] }],
+    ['klien lama isKnown=false', { isKnown: false, answers: [] }],
+  ])('%s: jawaban dihapus dan figur ditandai tidak dikenal', async (_, body) => {
+    await expect(put(body)).resolves.toEqual({ ok: true, skipped: true })
+    expect(db.familyAnswer.deleteMany).toHaveBeenCalledWith({ where: { figureId: 25 } })
+    expect(db.familyFigure.update).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ isKnown: false, status: 'unknown' }),
+    }))
+  })
+
+  it('status tidak dikenal sistem: 400', async () => {
+    await expect(put({ status: 'hilang', answers: [{ questionId: 1, value: 3 }] })).rejects.toMatchObject({ statusCode: 400 })
   })
 
   it('questionId ganda: jawaban terakhir yang dipakai (tidak bentrok unique)', async () => {

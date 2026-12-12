@@ -18,10 +18,15 @@ function dimensionByCode(code: string): Dimension | null {
   return map[prefix] ?? null
 }
 
+export type FigureStatus = 'alive' | 'deceased' | 'unknown'
+export const FIGURE_STATUSES: readonly FigureStatus[] = ['alive', 'deceased', 'unknown']
+
 export interface FigureAnswers {
   role: string
+  /** false = figur tidak dikenal (status 'unknown'); figur yang sudah wafat tetap dihitung */
   isKnown: boolean
-  answers: { questionCode: string; value: number }[]
+  /** value null = "tidak tahu" → tidak dihitung */
+  answers: { questionCode: string; value: number | null }[]
 }
 
 export interface FamilyScores {
@@ -38,13 +43,13 @@ export interface FamilyCalcResult {
   figuresIncluded: number
 }
 
-const QUESTIONS_PER_DIM = 6   // soal per dimensi per figur
 const SCORE_MAX = 5            // nilai Likert maksimum
 const NORMALIZED_MAX = 100    // skala 0–100, sebanding dengan skor anak
 
 export function calculateFamilyScores(figures: FigureAnswers[]): FamilyCalcResult {
   const totals: Record<Dimension, number> = { ilmi: 0, qiyadah: 0, amali: 0, karam: 0, tarbiyah: 0 }
-  const weightSums: Record<Dimension, number> = { ilmi: 0, qiyadah: 0, amali: 0, karam: 0, tarbiyah: 0 }
+  // Skor maksimum yang mungkin, dari soal yang benar-benar dijawab (jawaban "tidak tahu" tidak menurunkan skor)
+  const maxSums: Record<Dimension, number> = { ilmi: 0, qiyadah: 0, amali: 0, karam: 0, tarbiyah: 0 }
   let figuresIncluded = 0
 
   for (const figure of figures) {
@@ -52,30 +57,21 @@ export function calculateFamilyScores(figures: FigureAnswers[]): FamilyCalcResul
     figuresIncluded++
     const weight = FIGURE_WEIGHTS[figure.role] ?? 1.0
 
-    // Hitung skor mentah per dimensi untuk figur ini
-    const figDimScores: Partial<Record<Dimension, number>> = {}
+    // Akumulasi berbobot — hanya jawaban 1–5; "tidak tahu" (null) dilewati
     for (const answer of figure.answers) {
+      if (answer.value === null) continue
       const dim = dimensionByCode(answer.questionCode)
-      if (dim) figDimScores[dim] = (figDimScores[dim] ?? 0) + answer.value
-    }
-
-    // Akumulasi ke totals dengan bobot — hanya dimensi yang ada jawaban
-    for (const dim of DIMENSIONS) {
-      if (figDimScores[dim] !== undefined) {
-        totals[dim] += figDimScores[dim] * weight
-        weightSums[dim] += weight
-      }
+      if (!dim) continue
+      totals[dim] += answer.value * weight
+      maxSums[dim] += SCORE_MAX * weight
     }
   }
 
-  // Normalisasi ke skala 0–25 (sama dengan skor anak)
-  // max per dimensi per figur = QUESTIONS_PER_DIM × SCORE_MAX
-  const maxPerFigureDim = QUESTIONS_PER_DIM * SCORE_MAX
+  // Normalisasi ke 0–100: rata-rata berbobot dari soal yang dijawab
   const normalized: Record<Dimension, number> = { ilmi: 0, qiyadah: 0, amali: 0, karam: 0, tarbiyah: 0 }
   for (const dim of DIMENSIONS) {
-    if (weightSums[dim] === 0) continue
-    const maxPossible = maxPerFigureDim * weightSums[dim]
-    normalized[dim] = Math.round((totals[dim] / maxPossible) * NORMALIZED_MAX * 10) / 10
+    if (maxSums[dim] === 0) continue
+    normalized[dim] = Math.round((totals[dim] / maxSums[dim]) * NORMALIZED_MAX * 10) / 10
   }
 
   // Ranking descending untuk Top-3, tiebreaker: urutan deklarasi DIMENSIONS

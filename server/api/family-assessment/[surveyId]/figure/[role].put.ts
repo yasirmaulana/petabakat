@@ -1,4 +1,5 @@
 import { prisma } from '~/server/utils/prisma'
+import { FIGURE_STATUSES, type FigureStatus } from '~/server/utils/hasabFamilyCalculator'
 import { requireSurveyOwner } from '~/server/utils/surveyAccess'
 
 export default defineEventHandler(async (event) => {
@@ -25,16 +26,18 @@ export default defineEventHandler(async (event) => {
   if (!figure) throw createError({ statusCode: 404, message: `Figur ${role} tidak ditemukan.` })
 
   const body = await readBody(event)
-  // body.isKnown: boolean — tandai figur tidak dikenal/meninggal
-  // body.answers: { questionId: number; value: number }[]
+  // body.status: 'alive' | 'deceased' | 'unknown' (klien lama mengirim isKnown: false untuk skip)
+  // body.answers: { questionId: number; value: 1–5 | null }[]  — null = "tidak tahu"
+  const status: FigureStatus = body?.isKnown === false ? 'unknown' : (body?.status ?? 'alive')
+  if (!FIGURE_STATUSES.includes(status)) throw createError({ statusCode: 400, message: 'Status figur tidak valid.' })
 
-  if (typeof body.isKnown === 'boolean' && !body.isKnown) {
-    // Figur di-skip — hapus jawaban yang ada, tandai tidak dikenal
+  if (status === 'unknown') {
+    // Figur tidak dikenal — hapus jawaban yang ada, tidak dihitung
     await prisma.$transaction([
       prisma.familyAnswer.deleteMany({ where: { figureId: figure.id } }),
       prisma.familyFigure.update({
         where: { id: figure.id },
-        data: { isKnown: false, completedAt: new Date() },
+        data: { isKnown: false, status, completedAt: new Date() },
       }),
     ])
     return { ok: true, skipped: true }
@@ -46,15 +49,15 @@ export default defineEventHandler(async (event) => {
   }
 
   // Validasi jawaban; jawaban terakhir menang bila questionId dikirim dua kali
-  const byQuestion = new Map<number, number>()
+  const byQuestion = new Map<number, number | null>()
   for (const a of rawAnswers as { questionId?: unknown; value?: unknown }[]) {
     const questionId = Number(a?.questionId)
-    const value = Number(a?.value)
     if (!Number.isInteger(questionId) || questionId <= 0) {
       throw createError({ statusCode: 400, message: 'Pertanyaan tidak valid.' })
     }
-    if (!Number.isInteger(value) || value < 1 || value > 5) {
-      throw createError({ statusCode: 400, message: 'Nilai harus antara 1–5.' })
+    const value = a?.value === null ? null : Number(a?.value)
+    if (value !== null && (!Number.isInteger(value) || value < 1 || value > 5)) {
+      throw createError({ statusCode: 400, message: 'Nilai harus antara 1–5 atau "tidak tahu".' })
     }
     byQuestion.set(questionId, value)
   }
@@ -67,7 +70,7 @@ export default defineEventHandler(async (event) => {
     prisma.familyAnswer.createMany({ data: answers }),
     prisma.familyFigure.update({
       where: { id: figure.id },
-      data: { isKnown: true, completedAt: new Date() },
+      data: { isKnown: true, status, completedAt: new Date() },
     }),
   ])
 
