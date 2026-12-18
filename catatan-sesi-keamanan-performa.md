@@ -20,7 +20,7 @@ Periode: 24 Nov – 13 Des 2026. Commit terkait: `71a102f`, `4c7d86f`, `c7452a0`
 - `tests/setup.ts` menyediakan auto-import Nuxt/Nitro (`createError`, `getCookie`, `getHeader`, `defineEventHandler`, `readBody`, `setCookie`, `useRuntimeConfig`, `$fetch`, `ref`, `readonly`) sehingga test jalan tanpa build Nuxt (±1 detik).
 - `tests/helpers.ts` → `mockEvent(headers, ip, body)`.
 - Handler API diuji langsung dengan `vi.mock('~/server/utils/prisma')`.
-- Cakupan (109 test): kalkulator hasab & keluarga, fit-gap, fallback analysis, auth/JWT semua audience, akses survey, validasi input survey, OTP send/verify, rate limiter, simpan figur keluarga, composables `useDebounce`/`useToast`.
+- Cakupan (109 test): kalkulator hasab & keluarga, fit-gap, fallback analysis, auth/JWT semua audience, akses survey, validasi input survey, OTP send/verify, rate limiter, simpan figur keluarga, composable `useDebounce`.
 - Belum dites: halaman Vue, integrasi DB sungguhan, AI/WA/PDF.
 
 ## 3. Model akses (setelah perbaikan keamanan)
@@ -44,7 +44,7 @@ Aturan lain yang berlaku:
 - `requireMitraAuth` mengecek `partner.status === 'active'` di DB (suspend langsung berlaku).
 - Endpoint `admin/*` wajib `requireAdmin` (Bearer `ADMIN_SECRET`).
 - Kirim laporan via WA: cooldown 10 menit per survey.
-- `recent-results` (publik, beranda) hanya mengirim nama depan anak.
+- Toast "… mendapat pemetaan persona" di beranda dan endpoint `recent-results` dihapus (18 Des 2026).
 - Env opsional: `SURVEY_JWT_SECRET` (fallback `JWT_SECRET`). Pastikan `DEMO_RESULT_ID` di-set di semua environment.
 
 ## 4. Insiden: "Server Error" saat simpan figur keluarga (production)
@@ -101,7 +101,6 @@ Jalankan `npx prisma migrate deploy` **sebelum** kode yang membutuhkannya ter-de
 
 ### Prioritas 3 — saat pengguna bertambah
 - Dashboard sekolah/mitra/owner: agregasi di DB (`groupBy`, `count FILTER`), paginasi, `take`.
-- Cache `recent-results` (`routeRules` swr 300).
 - `reports/[id]/pdf.get.ts` menulis DB pada setiap GET.
 - Endpoint ganti password mitra/sekolah (kredensial dikirim plaintext via WA).
 - Pisahkan `ADMIN_API_TOKEN` dari `ADMIN_SECRET` (password owner) + rate limit.

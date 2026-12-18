@@ -1,6 +1,5 @@
 <template>
   <main class="min-h-screen font-body">
-    <ToastContainer :toasts="toasts" />
 
     <!-- Navbar -->
     <nav class="sticky top-0 z-50 flex items-center justify-between border-b border-gray-200 bg-white/95 px-6 py-4 backdrop-blur-sm">
@@ -383,23 +382,6 @@ useHead({
     { property: 'og:title', content: 'PetaMinatBakat — Analisis Potensi Anak + Ekosistem 6 Figur Keluarga' },
     { property: 'og:description', content: 'Bukan cuma anak yang dianalisis — ekosistem keluarganya pun dianalisis. Framework Nasab & Hasab menghasilkan laporan Fit-Gap, persona, dan rekomendasi pengasuhan yang personal.' },
   ],
-})
-
-const { toasts, add: addToast } = useToast()
-const { data: recentResults } = await useFetch('/api/recent-results')
-
-onMounted(() => {
-  if (!recentResults.value?.length) return
-  let index = 0
-  const show = (r) => addToast({ name: r.childName, activity: `mendapat pemetaan persona: ${r.personaLabel}`, time: 'baru saja' }, 5500)
-  setTimeout(() => {
-    show(recentResults.value[0])
-    const interval = setInterval(() => {
-      index = (index + 1) % recentResults.value.length
-      show(recentResults.value[index])
-    }, 9000)
-    onBeforeUnmount(() => clearInterval(interval))
-  }, 3000)
 })
 
 const openFaq = ref(null)
