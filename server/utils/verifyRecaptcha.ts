@@ -33,6 +33,9 @@ export async function verifyRecaptcha(token: string, expectedAction?: string): P
   })
 
   if (!res.success || res.score < MIN_SCORE) {
+    console.warn('[recaptcha] ditolak', {
+      success: res.success, score: res.score, action: res.action, hostname: res.hostname, errors: res['error-codes'],
+    })
     throw createError({ statusCode: 403, message: 'Verifikasi keamanan gagal. Coba lagi.' })
   }
 
