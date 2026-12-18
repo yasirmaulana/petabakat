@@ -9,7 +9,8 @@ declare global {
 
 export function useRecaptcha() {
   const config = useRuntimeConfig()
-  const siteKey = config.public.recaptchaSiteKey as string
+  // trim: spasi di ujung nilai env membuat grecaptcha menolak key ("Invalid site key")
+  const siteKey = ((config.public.recaptchaSiteKey as string | undefined) ?? '').trim()
 
   function loadScript() {
     if (!siteKey || document.getElementById('recaptcha-v3-script')) return

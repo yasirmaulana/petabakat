@@ -8,7 +8,7 @@ const bareHost = (h: string) => h.toLowerCase().replace(/^www\./, '')
 
 export async function verifyRecaptcha(token: string, expectedAction?: string): Promise<void> {
   const config = useRuntimeConfig()
-  const secretKey = config.recaptchaSecretKey as string | undefined
+  const secretKey = (config.recaptchaSecretKey as string | undefined)?.trim()
 
   // Tanpa secret: dilewati di dev/preview, DITOLAK di production (fail-closed).
   if (!secretKey) {
