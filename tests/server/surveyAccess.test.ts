@@ -1,7 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const findPartner = vi.hoisted(() => vi.fn())
-vi.mock('../../server/utils/prisma', () => ({ prisma: { partner: { findUnique: findPartner } } }))
+// user sekolah id N terdaftar di sekolah id N+19 (token (1, 20) → sekolah 20)
+const findSchoolUser = vi.hoisted(() => vi.fn(async ({ where }: { where: { id: number } }) => ({
+  id: where.id, schoolId: where.id + 19, role: 'admin', school: { billingStatus: 'active' },
+})))
+vi.mock('../../server/utils/prisma', () => ({
+  prisma: { partner: { findUnique: findPartner }, schoolUser: { findUnique: findSchoolUser } },
+}))
 
 import { signHistoryToken, signMitraToken, signSurveyToken } from '../../server/utils/auth'
 import { signOwnerToken } from '../../server/utils/ownerAuth'
@@ -70,7 +76,7 @@ describe('canViewSurvey', () => {
 
   it('sekolah hanya boleh melihat siswanya sendiri yang memberi consent', async () => {
     expect(await canViewSurvey(bearer(await signSchoolToken(1, 20, 'admin')), survey)).toBe(true)
-    expect(await canViewSurvey(bearer(await signSchoolToken(1, 21, 'admin')), survey)).toBe(false)
+    expect(await canViewSurvey(bearer(await signSchoolToken(2, 21, 'admin')), survey)).toBe(false)
     const noConsent = { ...survey, schoolStudent: { consentGiven: false, schoolClass: { schoolId: 20 } } }
     expect(await canViewSurvey(bearer(await signSchoolToken(1, 20, 'admin')), noConsent)).toBe(false)
   })

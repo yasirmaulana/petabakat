@@ -139,8 +139,10 @@ Aturan fitGapNarrative & bridgingActions:
 Pastikan JSON valid tanpa komentar dan tanpa teks di luar JSON.`
 
 const RATE_LIMIT_CODES = new Set([429, 529])
-// ponytail: 3 minutes allows slow models to finish; tune down if UX degrades.
-const AI_TIMEOUT_MS = Number(process.env.AI_TIMEOUT_MS || 180_000)
+// Anggaran waktu TOTAL (semua percobaan) — harus muat dalam maxDuration 30 s
+// fungsi Vercel, termasuk query DB sebelum/sesudah AI.
+const AI_TIMEOUT_MS = Number(process.env.AI_TIMEOUT_MS || 20_000)
+const AI_MAX_RETRIES = 1
 
 export interface AiAnalysisResult extends AiAnalysisOutput {
   _model: string
@@ -151,27 +153,21 @@ async function parseAiResponse(raw: string, model: string): Promise<AiAnalysisRe
   return { ...JSON.parse(cleaned), _model: model }
 }
 
-async function callSumoPod(client: OpenAI, model: string, userPrompt: string): Promise<AiAnalysisResult> {
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), AI_TIMEOUT_MS)
-  try {
-    const completion = await client.chat.completions.create(
-      {
-        model,
-        temperature: 0.7,
-        max_tokens: 8000,
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userPrompt },
-        ],
-      },
-      { signal: controller.signal },
-    )
-    const raw = completion.choices[0]?.message?.content || '{}'
-    return parseAiResponse(raw, model)
-  } finally {
-    clearTimeout(timer)
-  }
+async function callSumoPod(client: OpenAI, model: string, userPrompt: string, signal: AbortSignal): Promise<AiAnalysisResult> {
+  const completion = await client.chat.completions.create(
+    {
+      model,
+      temperature: 0.7,
+      max_tokens: 8000,
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userPrompt },
+      ],
+    },
+    { signal, maxRetries: 0 },
+  )
+  const raw = completion.choices[0]?.message?.content || '{}'
+  return parseAiResponse(raw, model)
 }
 
 function isRetryableError(err: any): boolean {
@@ -198,30 +194,20 @@ export async function analyzeWithAi(input: AiAnalysisInput): Promise<AiAnalysisR
   const model = (config.sumopodModel as string | undefined) || 'gpt-4o-mini'
   const userPrompt = buildUserPrompt(input)
 
-  const attempts: Array<{ fn: () => Promise<AiAnalysisResult>; retries: number; backoffMs: number }> = [
-    { fn: () => callSumoPod(client, model, userPrompt), retries: 3, backoffMs: 500 },
-  ]
-
+  // Satu sinyal untuk seluruh percobaan: timeout tidak di-retry, error cepat
+  // (429/5xx) di-retry sekali selama anggaran waktu masih tersisa.
+  const signal = AbortSignal.timeout(AI_TIMEOUT_MS)
   const errors: string[] = []
 
-  for (const { fn, retries, backoffMs } of attempts) {
-    let attempt = 0
-    while (attempt <= retries) {
-      try {
-        return await fn()
-      } catch (err: any) {
-        const msg = err?.message || String(err)
-        errors.push(msg)
-        if (isRetryableError(err) && attempt < retries) {
-          const wait = backoffMs * 2 ** attempt
-          console.warn(`[aiAnalyzer] failed (${msg}), retry in ${wait}ms...`)
-          await delay(wait)
-          attempt++
-          continue
-        }
-        console.warn(`[aiAnalyzer] failed (${msg}), no more retries`)
-        break
-      }
+  for (let attempt = 0; attempt <= AI_MAX_RETRIES; attempt++) {
+    try {
+      return await callSumoPod(client, model, userPrompt, signal)
+    } catch (err: any) {
+      const msg = err?.message || String(err)
+      errors.push(msg)
+      if (signal.aborted || !isRetryableError(err) || attempt === AI_MAX_RETRIES) break
+      console.warn(`[aiAnalyzer] failed (${msg}), retrying...`)
+      await delay(500)
     }
   }
 

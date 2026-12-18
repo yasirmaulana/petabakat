@@ -1,7 +1,10 @@
 import { SignJWT } from 'jose'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const findPartner = vi.hoisted(() => vi.fn())
-vi.mock('../../server/utils/prisma', () => ({ prisma: { partner: { findUnique: findPartner } } }))
+const findSchoolUser = vi.hoisted(() => vi.fn())
+vi.mock('../../server/utils/prisma', () => ({
+  prisma: { partner: { findUnique: findPartner }, schoolUser: { findUnique: findSchoolUser } },
+}))
 
 import {
   getMitraTokenFromEvent,
@@ -34,6 +37,7 @@ beforeEach(() => {
   process.env.JWT_SECRET = 'test-jwt-secret'
   process.env.ADMIN_SECRET = 'admin-secret'
   findPartner.mockReset().mockResolvedValue({ status: 'active' })
+  findSchoolUser.mockReset().mockResolvedValue({ id: 3, schoolId: 9, role: 'guru', school: { billingStatus: 'active' } })
 })
 
 afterEach(() => {
@@ -141,6 +145,21 @@ describe('school token', () => {
     const token = await signSchoolToken(3, 9, 'guru')
     await expect(requireSchoolAuth(mockEvent({ cookie: `school_token=${token}` }))).resolves.toMatchObject({ schoolId: 9 })
     await expect(requireSchoolAuth(mockEvent())).rejects.toMatchObject({ statusCode: 401 })
+  })
+
+  it('requireSchoolAuth memakai schoolId & role dari DB, bukan dari token', async () => {
+    findSchoolUser.mockResolvedValue({ id: 3, schoolId: 4, role: 'guru', school: { billingStatus: 'trial' } })
+    const token = await signSchoolToken(3, 9, 'admin')
+    await expect(requireSchoolAuth(mockEvent({ cookie: `school_token=${token}` })))
+      .resolves.toEqual({ userId: 3, schoolId: 4, role: 'guru' })
+  })
+
+  it('requireSchoolAuth: 401 bila user sudah dihapus, 403 bila langganan expired', async () => {
+    const token = await signSchoolToken(3, 9, 'guru')
+    findSchoolUser.mockResolvedValueOnce(null)
+    await expect(requireSchoolAuth(mockEvent({ cookie: `school_token=${token}` }))).rejects.toMatchObject({ statusCode: 401 })
+    findSchoolUser.mockResolvedValueOnce({ id: 3, schoolId: 9, role: 'guru', school: { billingStatus: 'expired' } })
+    await expect(requireSchoolAuth(mockEvent({ cookie: `school_token=${token}` }))).rejects.toMatchObject({ statusCode: 403 })
   })
 
   it('token mitra tidak berlaku sebagai token sekolah', async () => {

@@ -16,6 +16,7 @@ export async function verifyRecaptcha(token: string, expectedAction?: string): P
     'error-codes'?: string[]
   }>('https://www.google.com/recaptcha/api/siteverify', {
     method: 'POST',
+    timeout: 8000,
     body: new URLSearchParams({ secret: secretKey, response: token }).toString(),
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
   })

@@ -5,6 +5,7 @@ import { analyzeWithAi } from '~/server/utils/aiAnalyzer'
 import { fallbackAnalysis } from '~/server/utils/fallbackAnalysis'
 import { sendWhatsAppMessage } from '~/server/utils/whatsapp'
 import { Prisma } from '@prisma/client'
+import { waitUntil } from '@vercel/functions'
 
 export default defineEventHandler(async (event) => {
   const surveyPublicId = getRouterParam(event, 'surveyId')
@@ -107,7 +108,9 @@ export default defineEventHandler(async (event) => {
     .map((f) => f.role)
 
   // ── Phase 4: Re-enrichment AI async ─────────────────────────────────────────
-  enrichSurveyResultWithFamily({
+  // waitUntil: di Vercel fungsi tetap hidup sampai enrichment selesai (dibatasi
+  // maxDuration); tanpanya proses dibekukan setelah respons terkirim.
+  waitUntil(enrichSurveyResultWithFamily({
     surveyId: survey.id,
     fitGapStatus,
     fitGapScore: Number(fitGapScore),
@@ -116,7 +119,7 @@ export default defineEventHandler(async (event) => {
     recommendation,
     skippedFigures,
     deceasedFigures,
-  }).catch((err) => console.error('[family-enrichment] failed:', err))
+  }).catch((err) => console.error('[family-enrichment] failed:', err)))
 
   return {
     ok: true,

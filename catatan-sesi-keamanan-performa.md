@@ -80,15 +80,15 @@ Jalankan `npx prisma migrate deploy` **sebelum** kode yang membutuhkannya ter-de
 
 ## 7. Backlog (hasil review 13 Des 2026, belum dikerjakan)
 
-### Prioritas 1 — segera
-- **AI enrichment fire-and-forget** (`family-assessment/[surveyId]/submit.post.ts`): pakai `waitUntil` dari `@vercel/functions`; turunkan `AI_TIMEOUT_MS` (sekarang 180 s + 3 retry, di `server/utils/aiAnalyzer.ts`) ke ±20 s, retry maks 1. Risiko: survey tertahan `processing`, WA tidak terkirim.
-- `admin/reenrich` memanggil AI sinkron → pasti melewati 30 s bila model lambat.
-- **Polling halaman hasil** tiap 3 s tanpa batas (`pages/results/[id].vue`) → backoff + batas ±2 menit.
-- **Pool koneksi**: `attachDatabasePool(pool)` dari `@vercel/functions`, idle 5–10 s (sekarang hampir setiap request membuka koneksi TLS baru ke Jakarta).
-- `/api/results/[id]` mengirim objek `parent` utuh (nama, HP, email) → kirim nama saja / pakai `select` eksplisit.
-- `requireSchoolAuth` tidak cek `billingStatus` / keberadaan user → cek di DB, ambil role dari DB.
-- Security header di `nuxt.config.ts` (`X-Frame-Options: DENY`, `frame-ancestors 'none'`, `nosniff`, `Referrer-Policy`).
-- Timeout `$fetch` ke Fonnte/reCAPTCHA (`timeout: 8000`).
+### Prioritas 1 — SELESAI (18 Des 2026)
+- AI: anggaran waktu total `AI_TIMEOUT_MS` default 20 s (satu `AbortSignal` untuk semua percobaan), retry maks 1 hanya untuk error cepat (429/5xx), retry internal SDK OpenAI dimatikan. Berlaku juga untuk `admin/reenrich` (tetap sinkron, kini muat di 30 s).
+- `submit.post.ts`: enrichment dibungkus `waitUntil` (`@vercel/functions`).
+- Halaman hasil: polling backoff 3 s → 15 s, berhenti setelah 2 menit + tombol "Periksa lagi".
+- `server/utils/prisma.ts`: `attachDatabasePool(pool)` + idle 5 s di serverless (pool tetap max 1).
+- `/api/results/[id]`: `survey` memakai `select` (nama anak, nama orang tua, family assessment) — HP/email/responses tidak lagi dikirim.
+- `requireSchoolAuth`: user, schoolId, role dibaca dari DB; user terhapus → 401, sekolah `expired` → 403.
+- Security header global via `routeRules` di `nuxt.config.ts`.
+- `$fetch` Fonnte & reCAPTCHA: `timeout: 8000`.
 
 ### Prioritas 2
 - Index: `surveys(school_id)`, `surveys(parent_id, created_at)`, `surveys(voucher_id)`, `vouchers(partner_id, created_at)`, `commissions(partner_id, status)`, `survey_students(school_class_id)`, `school_classes(school_id)`, `children(parent_id)`, `otp_codes(phone, created_at)`, dll. Hapus index ganda `idx_surveys_public_id_unique`.

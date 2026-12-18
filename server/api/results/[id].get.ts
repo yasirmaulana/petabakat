@@ -26,15 +26,15 @@ export default defineEventHandler(async (event) => {
   const result = await prisma.surveyResult.findUnique({
     where: { surveyId: survey.id },
     include: {
+      // Hasil bisa dilihat mitra/sekolah juga → jangan kirim HP/email orang tua.
       survey: {
-        include: {
-          child: true,
-          parent: true,
-          responses: true,
+        select: {
+          publicId: true,
+          createdAt: true,
+          child: { select: { name: true, gender: true, birthDate: true } },
+          parent: { select: { name: true } },
           familyAssessment: {
-            include: {
-              result: true,
-            },
+            select: { status: true, completedAt: true, result: true },
           },
         },
       },

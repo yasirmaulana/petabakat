@@ -12,6 +12,7 @@ export async function sendWhatsAppMessage(options: SendWhatsAppOptions): Promise
 
   return $fetch(config.whatsappApiUrl, {
     method: 'POST',
+    timeout: 8000,
     headers: { Authorization: config.whatsappFonnteToken },
     body: {
       target: options.target,

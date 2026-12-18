@@ -80,6 +80,14 @@
           <p class="text-sm text-gray-500">Sistem sedang menganalisa potensi kamu.</p>
           <p class="mt-2 text-xs text-gray-400">Analisis ini membutuhkan waktu 2–5 menit. Kamu boleh menutup halaman ini; hasil bisa dilihat kapan saja melalui menu Riwayat.</p>
         </div>
+        <button
+          v-if="pollGaveUp"
+          type="button"
+          class="rounded-lg border border-brand-300 px-4 py-2 text-sm font-medium text-brand-700 hover:bg-brand-50"
+          @click="startPolling"
+        >
+          Periksa lagi
+        </button>
       </div>
 
       <!-- Akses ditolak (mis. link dibuka di perangkat lain tanpa sesi) -->
@@ -677,19 +685,32 @@ const tarbiyahPct = computed(() => {
   return Math.round(s.tarbiyah)  // sudah 0–100 dari normalisasi server
 })
 
-let pollTimer = null
+// Polling dengan backoff (3 s → maks 15 s), berhenti setelah ±2 menit.
+// Setelah itu pengguna bisa memeriksa ulang secara manual.
+const POLL_LIMIT_MS = 120_000
+const pollGaveUp = ref(false)
+let pollTimer: ReturnType<typeof setTimeout> | null = null
+let pollStartedAt = 0
 function startPolling() {
   stopPolling()
-  pollTimer = setInterval(async () => {
+  pollGaveUp.value = false
+  pollStartedAt = Date.now()
+  schedulePoll(3000)
+}
+function schedulePoll(delay: number) {
+  pollTimer = setTimeout(async () => {
     await refresh()
-    if (result.value?.status === 'completed') {
-      stopPolling()
-      // setTimeout(() => { showWakafPopup.value = true }, 1800)
+    if (result.value?.status !== 'processing') return
+    if (Date.now() - pollStartedAt >= POLL_LIMIT_MS) {
+      pollGaveUp.value = true
+      return
     }
-  }, 3000)
+    schedulePoll(Math.min(Math.round(delay * 1.5), 15_000))
+  }, delay)
 }
 function stopPolling() {
-  if (pollTimer) clearInterval(pollTimer)
+  if (pollTimer) clearTimeout(pollTimer)
+  pollTimer = null
 }
 
 onMounted(() => {
