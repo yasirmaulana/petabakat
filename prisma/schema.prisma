@@ -29,6 +29,7 @@ model Child {
   parent    Parent    @relation(fields: [parentId], references: [id])
   surveys   Survey[]
 
+  @@index([parentId])
   @@map("children")
 }
 
@@ -77,6 +78,10 @@ model Survey {
   schoolStudent     SurveyStudent?
   familyAssessment  FamilyAssessment?
 
+  @@index([parentId, createdAt])
+  @@index([childId])
+  @@index([voucherId])
+  @@index([schoolId])
   @@map("surveys")
 }
 
@@ -108,6 +113,7 @@ model SchoolClass {
   school   School           @relation(fields: [schoolId], references: [id])
   students SurveyStudent[]
 
+  @@index([schoolId])
   @@map("school_classes")
 }
 
@@ -119,6 +125,7 @@ model SurveyStudent {
   survey        Survey      @relation(fields: [surveyId], references: [id])
   schoolClass   SchoolClass @relation(fields: [schoolClassId], references: [id])
 
+  @@index([schoolClassId])
   @@map("survey_students")
 }
 
@@ -132,6 +139,7 @@ model SchoolUser {
   createdAt    DateTime @default(now()) @map("created_at")
   school       School   @relation(fields: [schoolId], references: [id])
 
+  @@index([schoolId])
   @@map("school_users")
 }
 
@@ -147,6 +155,7 @@ model Voucher {
   partner   Partner?  @relation(fields: [partnerId], references: [id])
   surveys   Survey[]
 
+  @@index([partnerId, createdAt])
   @@map("vouchers")
 }
 
@@ -179,6 +188,7 @@ model Commission {
   createdAt DateTime  @default(now()) @map("created_at")
   partner   Partner   @relation(fields: [partnerId], references: [id])
 
+  @@index([partnerId, status])
   @@map("commissions")
 }
 
@@ -201,6 +211,7 @@ model ChildNaturalResponse {
   freeText       String? @map("free_text")
   survey         Survey  @relation(fields: [surveyId], references: [id])
 
+  @@index([surveyId])
   @@map("child_natural_responses")
 }
 
@@ -254,7 +265,7 @@ model OtpCode {
   attempts  Int      @default(0)
   createdAt DateTime @default(now()) @map("created_at")
 
-  @@index([phone])
+  @@index([phone, createdAt])
   @@map("otp_codes")
 }
 
@@ -267,6 +278,7 @@ model PdfReport {
   createdAt DateTime  @default(now()) @map("created_at")
   survey    Survey    @relation(fields: [surveyId], references: [id])
 
+  @@index([surveyId])
   @@map("pdf_reports")
 }
 

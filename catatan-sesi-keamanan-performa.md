@@ -90,13 +90,14 @@ Jalankan `npx prisma migrate deploy` **sebelum** kode yang membutuhkannya ter-de
 - Security header global via `routeRules` di `nuxt.config.ts`.
 - `$fetch` Fonnte & reCAPTCHA: `timeout: 8000`.
 
-### Prioritas 2
-- Index: `surveys(school_id)`, `surveys(parent_id, created_at)`, `surveys(voucher_id)`, `vouchers(partner_id, created_at)`, `commissions(partner_id, status)`, `survey_students(school_class_id)`, `school_classes(school_id)`, `children(parent_id)`, `otp_codes(phone, created_at)`, dll. Hapus index ganda `idx_surveys_public_id_unique`.
-- Transaksi Serializable di `surveys.post.ts`: retry untuk `P2034` (konflik submit bersamaan).
-- WA ke nomor yang belum terverifikasi OTP bisa berisi teks penyerang (`childName`) → kirim hanya ke nomor terverifikasi + sanitasi.
-- Enumerasi nomor via OTP masih mungkin (429 hanya untuk nomor terdaftar) → cek cooldown per nomor sebelum lookup parent.
-- reCAPTCHA fail-open bila `RECAPTCHA_SECRET_KEY` tidak ada → wajibkan di production, validasi `hostname`.
-- Validasi input `sekolah/kelas/index.post.ts`, `sekolah/siswa.get.ts`, dan `questionId` yang tidak ada (FK → 500) di simpan figur.
+### Prioritas 2 — SELESAI (18 Des 2026)
+- Migrasi `20261218000000_add_fk_and_query_indexes` (sudah diterapkan ke production): 13 index FK/query di schema Prisma, `otp_codes(phone)` → `(phone, created_at)`, hapus `idx_surveys_public_id_unique`. `prisma migrate diff` DB ↔ schema kosong.
+- `surveys.post.ts`: transaksi Serializable dibungkus `retryOnWriteConflict` (`server/utils/txRetry.ts`, P2034, maks 3x).
+- OTP send: cooldown dicek sebelum lookup parent dan kini diam (`{sent:true}`, bukan 429) → tidak bisa enumerasi; kirim lewat `sendWhatsAppMessage` (ada timeout).
+- reCAPTCHA: fail-closed di production (503 bila `RECAPTCHA_SECRET_KEY` kosong), cek `hostname` vs `siteUrl` (www diabaikan).
+- WA hasil keluarga: nama anak lewat `waSafeText` (buang tautan/format/baris baru, maks 40). Tidak dibatasi ke nomor terverifikasi karena tiap submit memakai voucher berbayar dan WA ini satu-satunya tautan kembali bagi orang tua.
+- Validasi: `sekolah/siswa.get.ts` (kelasId, rumpun), `sekolah/kelas/index.post.ts` (nama ≤100, tingkat 1–12, tahun ≤10), `questionId` tak dikenal di simpan figur → 400.
+- **Bug ditemukan & diperbaiki:** endpoint sekolah (`dashboard`, `analytics`, `kelas/[id]`, `siswa`) memilih field `dominantCategory` yang tidak ada → `PrismaClientValidationError` (500) setiap kali dibuka. Diganti `dominantHasab` di server & halaman sekolah.
 
 ### Prioritas 3 — saat pengguna bertambah
 - Dashboard sekolah/mitra/owner: agregasi di DB (`groupBy`, `count FILTER`), paginasi, `take`.

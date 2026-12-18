@@ -16,7 +16,7 @@ export default defineEventHandler(async (event) => {
               publicId: true,
               createdAt: true,
               child: { select: { name: true, gender: true, birthDate: true } },
-              result: { select: { personaLabel: true, dominantCategory: true, pctQiyadah: true, pctIlmi: true, pctAmali: true, pctKaram: true } },
+              result: { select: { personaLabel: true, dominantHasab: true, pctQiyadah: true, pctIlmi: true, pctAmali: true, pctKaram: true } },
             },
           },
         },

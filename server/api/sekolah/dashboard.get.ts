@@ -19,7 +19,7 @@ export default defineEventHandler(async (event) => {
           publicId: true,
           createdAt: true,
           child: { select: { name: true, gender: true, birthDate: true } },
-          result: { select: { personaLabel: true, dominantCategory: true, pctQiyadah: true, pctIlmi: true, pctAmali: true, pctKaram: true } },
+          result: { select: { personaLabel: true, dominantHasab: true, pctQiyadah: true, pctIlmi: true, pctAmali: true, pctKaram: true } },
           familyAssessment: {
             select: { status: true, result: { select: { fitGapStatus: true, fitGapScore: true } } },
           },
@@ -35,7 +35,7 @@ export default defineEventHandler(async (event) => {
   // Sebaran rumpun dominan
   const sebaranRumpun: Record<string, number> = { qiyadah: 0, ilmi: 0, amali: 0, karam: 0, seimbang: 0 }
   for (const s of students) {
-    const cat = s.survey.result?.dominantCategory?.toLowerCase()
+    const cat = s.survey.result?.dominantHasab?.toLowerCase()
     if (cat && cat in sebaranRumpun) sebaranRumpun[cat]++
     else if (cat) sebaranRumpun.seimbang++
   }

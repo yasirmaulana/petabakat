@@ -4,6 +4,8 @@ const db = vi.hoisted(() => ({
   survey: { findUnique: vi.fn() },
   familyAnswer: { deleteMany: vi.fn((q) => ({ op: 'deleteMany', q })), createMany: vi.fn((q) => ({ op: 'createMany', q })) },
   familyFigure: { update: vi.fn((q) => ({ op: 'update', q })) },
+  // semua questionId yang dikirim dianggap ada, kecuali id >= 900
+  familyQuestion: { count: vi.fn(async ({ where }: { where: { id: { in: number[] } } }) => where.id.in.filter((id) => id < 900).length) },
   $transaction: vi.fn(async (ops: unknown[]) => ops),
 }))
 vi.mock('~/server/utils/prisma', () => ({ prisma: db }))
@@ -76,6 +78,12 @@ describe('PUT /api/family-assessment/:id/figure/:role', () => {
     ['questionId tidak valid', [{ questionId: 'x', value: 3 }]],
   ])('400 untuk %s', async (_, answers) => {
     await expect(put({ isKnown: true, answers })).rejects.toMatchObject({ statusCode: 400 })
+    expect(db.$transaction).not.toHaveBeenCalled()
+  })
+
+  it('questionId yang tidak ada di DB: 400, tidak menulis apa pun', async () => {
+    await expect(put({ status: 'alive', answers: [{ questionId: 1, value: 3 }, { questionId: 999, value: 2 }] }))
+      .rejects.toMatchObject({ statusCode: 400 })
     expect(db.$transaction).not.toHaveBeenCalled()
   })
 })

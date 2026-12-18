@@ -3,7 +3,7 @@ import { requireSurveyOwner } from '~/server/utils/surveyAccess'
 import { calculateFamilyScores, calculateFitGap } from '~/server/utils/hasabFamilyCalculator'
 import { analyzeWithAi } from '~/server/utils/aiAnalyzer'
 import { fallbackAnalysis } from '~/server/utils/fallbackAnalysis'
-import { sendWhatsAppMessage } from '~/server/utils/whatsapp'
+import { sendWhatsAppMessage, waSafeText } from '~/server/utils/whatsapp'
 import { Prisma } from '@prisma/client'
 import { waitUntil } from '@vercel/functions'
 
@@ -259,10 +259,12 @@ async function sendFamilyResultNotification(params: {
     const resultsUrl = `${baseUrl}/results/${params.surveyPublicId}#fit-gap`
     const pct = Math.round(params.fitGapScore * 100)
     const isOptimal = params.fitGapStatus === 'OPTIMAL'
+    // Nomor belum tentu terverifikasi OTP → nama anak dibersihkan dari tautan/format.
+    const childName = waSafeText(params.childName)
 
     const message = isOptimal
-      ? `Assalamu'alaikum,\n\nAnalisis *Hasab Keluarga* untuk ${params.childName} sudah selesai! 🎉\n\n✅ *Ekosistem Keluarga OPTIMAL* (${pct}% keselarasan)\n\nEkosistem keluarga Anda sangat mendukung potensi anak. Lihat detail Fit-Gap Ratio dan rekomendasi lengkap di:\n${resultsUrl}\n\nJazakallahu khairan.`
-      : `Assalamu'alaikum,\n\nAnalisis *Hasab Keluarga* untuk ${params.childName} sudah selesai.\n\n⚡ *Fit-Gap Score: ${pct}%* — Ada celah yang bisa dioptimalkan.\n\nLihat detail dan rekomendasi bridging-nya di:\n${resultsUrl}\n\nJazakallahu khairan.`
+      ? `Assalamu'alaikum,\n\nAnalisis *Hasab Keluarga* untuk ${childName} sudah selesai! 🎉\n\n✅ *Ekosistem Keluarga OPTIMAL* (${pct}% keselarasan)\n\nEkosistem keluarga Anda sangat mendukung potensi anak. Lihat detail Fit-Gap Ratio dan rekomendasi lengkap di:\n${resultsUrl}\n\nJazakallahu khairan.`
+      : `Assalamu'alaikum,\n\nAnalisis *Hasab Keluarga* untuk ${childName} sudah selesai.\n\n⚡ *Fit-Gap Score: ${pct}%* — Ada celah yang bisa dioptimalkan.\n\nLihat detail dan rekomendasi bridging-nya di:\n${resultsUrl}\n\nJazakallahu khairan.`
 
     await sendWhatsAppMessage({ target: params.phone, message })
   } catch (err) {

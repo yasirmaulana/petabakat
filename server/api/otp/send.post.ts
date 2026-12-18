@@ -1,6 +1,7 @@
 import { prisma } from '~/server/utils/prisma'
 import { checkRateLimit } from '~/server/utils/rateLimiter'
 import { randomInt } from 'node:crypto'
+import { sendWhatsAppMessage } from '~/server/utils/whatsapp'
 
 const RESEND_COOLDOWN_MS = 60_000
 
@@ -13,15 +14,13 @@ export default defineEventHandler(async (event) => {
   }
   const phone = rawPhone.trim()
 
-  // Respons sama untuk nomor terdaftar maupun tidak — mencegah enumerasi nomor orang tua.
+  // Respons SELALU { sent: true } — nomor terdaftar/tidak, dalam cooldown/tidak —
+  // agar keberadaan nomor orang tua tidak bisa ditebak. UI sudah menahan 60 s.
+  const last = await prisma.otpCode.findFirst({ where: { phone }, orderBy: { createdAt: 'desc' }, select: { createdAt: true } })
+  if (last && Date.now() - last.createdAt.getTime() < RESEND_COOLDOWN_MS) return { sent: true }
+
   const parent = await prisma.parent.findUnique({ where: { phone }, select: { id: true } })
   if (!parent) return { sent: true }
-
-  // Cooldown per nomor (berbasis DB, berlaku lintas instance) — mencegah spam WA dan reset kuota tebakan.
-  const last = await prisma.otpCode.findFirst({ where: { phone }, orderBy: { createdAt: 'desc' }, select: { createdAt: true } })
-  if (last && Date.now() - last.createdAt.getTime() < RESEND_COOLDOWN_MS) {
-    throw createError({ statusCode: 429, statusMessage: 'Tunggu 1 menit sebelum meminta kode baru.' })
-  }
 
   // Hapus OTP lama yang belum dipakai untuk nomor ini
   await prisma.otpCode.deleteMany({ where: { phone, used: false } })
@@ -31,14 +30,8 @@ export default defineEventHandler(async (event) => {
 
   await prisma.otpCode.create({ data: { phone, code, expiresAt } })
 
-  const config = useRuntimeConfig()
   const message = `Kode verifikasi PetaMinatBakat Anda: *${code}*\n\nBerlaku 5 menit. Jangan bagikan ke siapapun.`
-
-  await $fetch(config.whatsappApiUrl, {
-    method: 'POST',
-    headers: { Authorization: config.whatsappFonnteToken },
-    body: { target: phone, message },
-  })
+  await sendWhatsAppMessage({ target: phone, message })
 
   return { sent: true }
 })

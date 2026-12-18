@@ -13,7 +13,7 @@ export default defineEventHandler(async (event) => {
         include: {
           survey: {
             select: {
-              result: { select: { dominantCategory: true, personaLabel: true, pctQiyadah: true, pctIlmi: true, pctAmali: true, pctKaram: true } },
+              result: { select: { dominantHasab: true, personaLabel: true, pctQiyadah: true, pctIlmi: true, pctAmali: true, pctKaram: true } },
             },
           },
         },

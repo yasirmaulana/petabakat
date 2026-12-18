@@ -61,6 +61,9 @@ export default defineEventHandler(async (event) => {
     }
     byQuestion.set(questionId, value)
   }
+  // questionId yang tidak ada akan melanggar FK (500) → tolak lebih awal dengan 400
+  const known = await prisma.familyQuestion.count({ where: { id: { in: [...byQuestion.keys()] } } })
+  if (known !== byQuestion.size) throw createError({ statusCode: 400, message: 'Pertanyaan tidak valid.' })
   const answers = [...byQuestion].map(([questionId, value]) => ({ figureId: figure.id, questionId, value }))
 
   // Ganti jawaban untuk pertanyaan yang dikirim (idempoten, jawaban lain tetap) dalam 3 query.

@@ -143,7 +143,7 @@
                   <td class="px-4 py-3 font-medium text-gray-900">{{ s.survey.child.name }}</td>
                   <td class="px-4 py-3 text-gray-500">{{ s.schoolClass.name }}</td>
                   <td class="px-4 py-3">
-                    <span v-if="s.survey.result?.dominantCategory" class="rounded-full px-2 py-0.5 text-xs font-medium bg-brand-100 text-brand-700 capitalize">{{ s.survey.result.dominantCategory }}</span>
+                    <span v-if="s.survey.result?.dominantHasab" class="rounded-full px-2 py-0.5 text-xs font-medium bg-brand-100 text-brand-700 capitalize">{{ s.survey.result.dominantHasab }}</span>
                     <span v-else class="text-gray-300">—</span>
                   </td>
                   <td class="px-4 py-3">
@@ -290,7 +290,7 @@ function exportCSV() {
       s.survey.child.name,
       s.survey.child.gender,
       s.schoolClass.name,
-      s.survey.result?.dominantCategory || '',
+      s.survey.result?.dominantHasab || '',
       s.survey.result?.personaLabel || '',
       s.survey.result?.pctQiyadah || '',
       s.survey.result?.pctIlmi || '',

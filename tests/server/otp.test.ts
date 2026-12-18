@@ -71,11 +71,12 @@ describe('POST /api/otp/send', () => {
     expect(globalThis.$fetch).not.toHaveBeenCalled()
   })
 
-  it('cooldown 1 menit per nomor: 429', async () => {
+  it('cooldown 1 menit per nomor: respons sama, tanpa kode baru & tanpa WA (anti enumerasi)', async () => {
     db.parent.findUnique.mockResolvedValue({ id: 1 })
     db.otpCode.findFirst.mockResolvedValue({ createdAt: new Date(Date.now() - 10_000) })
-    await expect(send({ phone: '0811' })).rejects.toMatchObject({ statusCode: 429 })
+    await expect(send({ phone: '0811' })).resolves.toEqual({ sent: true })
     expect(db.otpCode.create).not.toHaveBeenCalled()
+    expect(globalThis.$fetch).not.toHaveBeenCalled()
   })
 
   it('nomor terdaftar: membuat kode 6 digit dan mengirim WA', async () => {

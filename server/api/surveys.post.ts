@@ -5,6 +5,7 @@ import { signSurveyToken, verifySurveyToken } from '~/server/utils/auth'
 import { parseSurveyInput } from '~/server/utils/surveyInput'
 import { checkRateLimit } from '~/server/utils/rateLimiter'
 import { verifyRecaptcha } from '~/server/utils/verifyRecaptcha'
+import { retryOnWriteConflict } from '~/server/utils/txRetry'
 
 export default defineEventHandler(async (event) => {
   // ponytail: per-IP limit 5 submissions per minute. Tune after real traffic analysis.
@@ -14,7 +15,8 @@ export default defineEventHandler(async (event) => {
   await verifyRecaptcha(rawBody?.recaptchaToken, 'survey_submit')
   const body = parseSurveyInput(rawBody)
 
-  const { survey, scores, percentages, orderedHasab } = await prisma.$transaction(async (tx) => {
+  // Submit bersamaan (voucher/sekolah yang sama) bisa konflik di Serializable → ulangi.
+  const { survey, scores, percentages, orderedHasab } = await retryOnWriteConflict(() => prisma.$transaction(async (tx) => {
     // Voucher wajib (sama dengan validasi di form survey), dicari berdasarkan KODE dan dipakai secara atomik
     const voucher = await tx.voucher.findUnique({ where: { code: body.voucherCode } })
     if (!voucher || voucher.status !== 'active') {
@@ -105,7 +107,7 @@ export default defineEventHandler(async (event) => {
     isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
     maxWait: 5000,
     timeout: 15000,
-  })
+  }))
 
   // Simpan skor ke SurveyResult tanpa AI — konten AI (parentNotes, microdosingPlan, dll)
   // akan diisi oleh enrichSurveyResultWithFamily setelah family assessment selesai.

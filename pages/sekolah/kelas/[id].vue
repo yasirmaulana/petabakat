@@ -49,9 +49,9 @@
               <tr v-for="s in kelas.students" :key="s.survey.publicId" class="hover:bg-gray-50">
                 <td class="px-4 py-3 font-medium text-gray-900">{{ s.survey.child.name }}</td>
                 <td class="px-4 py-3">
-                  <span v-if="s.survey.result?.dominantCategory"
+                  <span v-if="s.survey.result?.dominantHasab"
                     class="rounded-full px-2 py-0.5 text-xs font-medium bg-brand-100 text-brand-700 capitalize">
-                    {{ s.survey.result.dominantCategory }}
+                    {{ s.survey.result.dominantHasab }}
                   </span>
                   <span v-else class="text-gray-300">—</span>
                 </td>
